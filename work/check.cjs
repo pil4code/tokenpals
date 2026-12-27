@@ -18,7 +18,7 @@ assert.equal(sent[1].cmd,'SET_ACTIVITY')
 assert.equal(sent[1].args.activity.details,'$0.00 est. today | 0 tokens')
 assert(sent[2].ping)
 assert.equal(sent[1].args.activity.type,2)
-for(const [activityType,type] of [['playing',0],['listening',2],['watching',3]]){
+for(const [activityType,type] of [['playing',0],['listening',2],['watching',3],['competing',5]]){
   const socket=new EventEmitter()
   net.createConnection=()=>socket
   socket.setTimeout=()=>{}

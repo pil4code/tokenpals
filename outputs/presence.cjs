@@ -228,7 +228,8 @@ function hashFile(name){
 }
 const launched=Date.now()
 function discordType(settings){
-  return settings.activityType==='playing'?0:settings.activityType==='watching'?3:2
+  // Discord puts Competing above games, and Listening and Watching below them.
+  return {playing:0,watching:3,competing:5}[settings.activityType]??2
 }
 function stats(settings,page=0) {
   const changed=new Set(), ranges=[], now=Date.now(), midnight=new Date().setHours(0,0,0,0)

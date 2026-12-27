@@ -5,6 +5,10 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.3.1
+
+- Competing activity type, which Discord shows above games
+
 ## Added in 2.3
 
 - Pals wave when Claude Code needs permission or an answer, or when Codex has a question

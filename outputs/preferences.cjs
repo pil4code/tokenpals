@@ -3,7 +3,7 @@ const defaults=require('./settings.example.json')
 const file=path.join(__dirname,'settings.json')
 function validate(p){
   const activityType=p.activityType??defaults.activityType
-  if(!['playing','listening','watching'].includes(activityType))throw Error('Choose a supported Discord activity type.')
+  if(!['playing','listening','watching','competing'].includes(activityType))throw Error('Choose a supported Discord activity type.')
   const cards=[0,1,2,3].filter(n=>(p.cards||[0,1,2,3]).includes(n))
   if(!cards.length)throw Error('Select at least one card.')
   const applicationId=String(p.applicationId||'').trim(),claudeId=String(p.claude?.applicationId||'').trim()

@@ -66,7 +66,7 @@ Screenshots use synthetic data. Calendar comparisons show the current partial da
 
 ## Share with Discord
 
-Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Tokenpals open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
+Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Tokenpals open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. If a game covers your card, choose **Competing in** as the activity type, because Discord shows it above games. No client secret or bot token is needed.
 
 Claude usage shares through the same application and appears as Claude. You can also save a separate application ID while **Claude** is selected.
 
