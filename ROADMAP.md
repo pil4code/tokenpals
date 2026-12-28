@@ -5,6 +5,11 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.4.0
+
+- Keep activity across deleted sessions and account changes
+- Show only Codex or Claude and export or import private history backups
+
 ## Added in 2.3.1
 
 - Competing activity type, which Discord shows above games

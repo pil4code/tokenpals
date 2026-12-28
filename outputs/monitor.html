@@ -192,6 +192,25 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Working<input id="working" maxlength="90"></label><label class="field">Thinking<input id="thinking" maxlength="90"></label><label class="field">Ready<input id="ready" maxlength="90"></label></section></div>
 </div>
 <div id="windows" class="duo" hidden>
+<section style="grid-column:1/-1">
+<h2>Tools and history</h2>
+<div class="duo">
+<div>
+<label class="field">Show<select id="visible"><option value="all">Codex and Claude</option><option value="codex">Codex only</option><option value="claude">Claude only</option></select></label>
+<p class="fine">Hiding a tool also hides Both and pauses automatic switching. You can bring it back here.</p>
+<label class="field">Keep history after logs disappear<input type="checkbox" id="retain"></label>
+<p class="fine">Combine accounts on one calendar. Turn this off to show only available logs and pause saving. Existing backups stay on this PC.</p>
+</div>
+<div>
+<h3>Private backup</h3>
+<p class="fine">Includes both tools, even when hidden, with usage, project and model names. Excludes messages and settings. Import adds missing sessions and keeps local copies of matches.</p>
+<button class="primary" id="exportHistory">Export history</button>
+<button id="importHistory" class="active">Import history</button>
+<input hidden type="file" id="historyFile" accept=".json,application/json">
+<div class="fine" role="status" id="historyMsg"></div>
+<div class="fine" role="alert" id="historyWarning"></div>
+</div>
+</div></section>
 <section><h2>Appearance</h2>
 <label class="field">Theme<select id="theme"></select></label>
 <label class="field">Accent<input type="color" id="accent"></label>
@@ -225,7 +244,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Tell me when a tool needs me<input type="checkbox" id="attention"></label>
 <p class="fine">Your pal waves when Claude Code asks for permission or has a question, or when Codex has a question. Click your pal to go there. Codex does not log permission requests. Without desktop pets you get a Windows notification.</p>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.3.1</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.4.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -463,7 +482,7 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify','attention','seasonal','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify','attention','seasonal','follow','retain'],fields=['visible','applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
 function wardrobe(){
  const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
  const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
@@ -501,12 +520,47 @@ function theme(){
  const [r,g,b]=[1,3,5].map(i=>(parseInt(accent.slice(i,i+2),16)/255)**2.2)
  root.setProperty('--onaccent',.2126*r+.7152*g+.0722*b>.2?'#101021':'#ffffff')
 }
+function historyControls(){
+ el('follow').disabled=el('visible').value!=='all'
+ const enabled=data.prefs.retain&&el('retain').checked
+ el('exportHistory').disabled=el('importHistory').disabled=!enabled
+ el('historyMsg').textContent=enabled?'':'Enable history and save settings to use backups.'
+}
+el('visible').onchange=el('retain').onchange=historyControls
+el('exportHistory').onclick=async()=>{
+ const msg=el('historyMsg')
+ try{
+  const res=await fetch('history')
+  if(!res.ok)throw Error('Could not export. Check your saved history.')
+  const link=document.createElement('a')
+  link.download='Tokenpals-'+new Date().toISOString().slice(0,10)+'.json'
+  link.href=URL.createObjectURL(await res.blob());link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  msg.textContent='Backup ready. Check your downloads.'
+ }catch(e){msg.textContent=e.message}
+}
+el('importHistory').onclick=()=>el('historyFile').click()
+el('historyFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ const msg=el('historyMsg')
+ try{
+  if(file.size>64*1024*1024)throw Error('Backup exceeds 64 MB.')
+  msg.textContent='Importing…'
+  const res=await fetch('history',{method:'POST',headers:{'Content-Type':'application/json'},body:file})
+  if(!res.ok)throw Error(await res.text())
+  const {added}=await res.json()
+  turn++;data=await (await fetch('data')).json();render()
+  msg.textContent=added?'Imported '+added+' session'+(added===1?'':'s')+'.':'All sessions already present.'
+ }catch(err){msg.textContent=err.message}
+}
 function init(){
  const p=data.prefs
  for(const k of checks)el(k).checked=p[k]
  for(const k of fields)el(k).value=p[k]
  for(const k of states)el(k).value=p.captions[k]
  labels.forEach((_,i)=>el('card'+i).checked=p.cards.includes(i))
+ historyControls()
  initialized=true;edited=0;el('save').disabled=false;theme()
 }
 el('discord').oninput=e=>{if(e.target.id!=='state')edited=Date.now();el('saveMsg').textContent='';preview()}
@@ -559,7 +613,10 @@ el('save').onclick=async()=>{
  try{
   const res=await fetch('preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
   if(!res.ok)throw Error(await res.text())
-  data.prefs=await res.json()
+  const saved=await res.json()
+  if(data.prefs.visible!==saved.visible||data.prefs.retain!==saved.retain){
+   turn++;data=await (await fetch('data')).json();initialized=false;render()
+  }else data.prefs=saved
   if(data.source!=='both')Object.assign(data.pals[0],{hat:data.prefs.seasonal&&data.season||data.prefs.hat,laptop:data.prefs.laptop})
   if(!el('startup').disabled)native?.postMessage('startup:'+(el('startup').checked?'1':'0'))
   el('saveMsg').textContent='Settings saved';init()
@@ -659,6 +716,8 @@ function together(r){
 }
 function render(){
  if(!data)return
+ el('source').hidden=data.prefs.visible!=='all'
+ el('historyWarning').textContent=data.historyWarning||''
  if(document.body.dataset.source!==(data.source||'codex'))dress()
  if(!el('wrapped').hidden)wrapped()
  if(!initialized)init()

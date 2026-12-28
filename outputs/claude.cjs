@@ -128,6 +128,7 @@ function read(file){
 // Claude Code deletes old transcripts, so numeric summaries are kept to preserve history.
 const cachePath=file=>path.join(cacheDir,hash(file)+'.json')
 function restore(present){
+  const active=new Set(present.map(f=>hash(path.basename(f))))
   const known=new Set([...present].map(f=>path.basename(cachePath(f))))
   let names=[]
   try{names=fs.readdirSync(cacheDir)}catch{return}
@@ -135,7 +136,8 @@ function restore(present){
     if(!name.endsWith('.json')||known.has(name))continue
     try{
       const o=JSON.parse(fs.readFileSync(path.join(cacheDir,name),'utf8'))
-      const f={...fresh(0),project:o.project,latest:o.latest,saved:true,days:new Map(o.days),hours:new Map(o.hours),groups:new Map(o.groups),
+      if(active.has(o.historyKey))continue
+      const f={...fresh(0),historyKey:o.historyKey,project:o.project,latest:o.latest,saved:true,days:new Map(o.days),hours:new Map(o.hours),groups:new Map(o.groups),
         extra:new Map(o.extra.map(([d,x])=>[d,{...x,files:new Set(x.files)}])),seen:new Map(o.ids.map(id=>[id,[Infinity]])),turns:new Set(o.turns)}
       for(const id of o.ids)owners.set(id,f)
       for(const id of f.turns)turns.add(id)
@@ -149,20 +151,30 @@ function keep(file,f){
   try{
     fs.mkdirSync(cacheDir,{recursive:true})
     const target=cachePath(file)
-    fs.writeFileSync(target+'.tmp',JSON.stringify({project:f.project,latest:f.latest,days:[...f.days],hours:[...f.hours],groups:[...f.groups],
+    fs.writeFileSync(target+'.tmp',JSON.stringify({historyKey:f.historyKey,project:f.project,latest:f.latest,days:[...f.days],hours:[...f.hours],groups:[...f.groups],
       extra:[...f.extra].map(([d,x])=>[d,{...x,files:[...x.files]}]),ids:[...f.seen.keys()],turns:[...f.turns]}))
     fs.renameSync(target+'.tmp',target)
     f.dirty=false
   }catch{}
 }
-let restored=false
-function load(){
+let restored=false,retaining
+function load(retain=true){
   let skipped=0,found=[]
   try{found=fs.readdirSync(root,{recursive:true}).filter(n=>n.endsWith('.jsonl')).map(n=>path.join(root,n))}catch{}
-  if(!restored){restore(found);restored=true}
+  const current=new Set(found)
+  if(retaining!==retain||[...files].some(([name,f])=>!f.saved&&!current.has(name))||
+     found.some(file=>!files.has(file)&&files.has(path.basename(cachePath(file))))){
+    files.clear();owners.clear();turns.clear();restored=false;retaining=retain
+  }
+  if(!restored){if(retain)restore(found);restored=true}
   for(const file of found){
     try{read(file)}catch{skipped++;continue}
-    keep(file,files.get(file))
+    files.get(file).historyKey=hash(path.basename(file))
+    if(retain)keep(file,files.get(file))
+  }
+  for(const [file,f] of files){
+    // Older saved sessions only have their original path hash.
+    f.historyKey??=path.basename(file,'.json')
   }
   return {loaded:[...files.values()],skipped}
 }

@@ -19,11 +19,12 @@ function validate(p){
     scene:pickFrom(['city','sea','space'],o?.scene,'forest')})
   const captions={}
   for(const k of ['working','thinking','ready'])captions[k]=String(p.captions?.[k]||'').trim().slice(0,90)
-  return {...defaults,applicationId,activityType,cards,captions,enabled:!!p.enabled,showModel:p.showModel!==false,
+  const visible=pickFrom(['codex','claude'],p.visible,'all')
+  return {...defaults,visible,retain:p.retain!==false,applicationId,activityType,cards,captions,enabled:!!p.enabled,showModel:p.showModel!==false,
     timer:p.timer!==false,interval:number(p.interval??15,15,300),idleMinutes:number(p.idleMinutes??15,0,240),
     theme:['Midnight','Forest','Plum','Daylight'].includes(p.theme)?p.theme:'Midnight',
     accent:/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:'#b19aff',
-    look:looks(p.look),...outfit(p),both:!!p.both,source:p.source==='claude'?'claude':'codex',
+    look:looks(p.look),...outfit(p),both:visible==='all'&&!!p.both,source:visible!=='all'?visible:p.source==='claude'?'claude':'codex',
     claude:{applicationId:claudeId,theme:['Clay','Cream'].includes(p.claude?.theme)?p.claude.theme:'Clay',
       accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look),...outfit(p.claude)},
     duo:{theme:pickFrom(['Dusk','Dawn'],p.duo?.theme,'Dusk'),accent:color(p.duo?.accent,'#e39ab4'),look:looks(p.duo?.look),...outfit(p.duo)},

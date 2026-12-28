@@ -4,7 +4,9 @@ const {stats,prepareArchives,names,waiting}=require('./presence.cjs'),claude=req
 const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
 const options=require('./preferences.cjs'),growth=require('./growth.cjs')
+const history=require('./history.cjs')
 let prefs=options.load()
+const visible=source=>prefs.visible==='all'||prefs.visible===source
 function forecast(files,now){
   const result=[]
   for(const slot of ['primary','secondary']){
@@ -137,7 +139,7 @@ function snapshot(view=options.shown(prefs)){
     together={name:sides.map(n=>names[n]).join(' + '),art:'duo-'+sides.map(n=>all[n].status).join('-'),line:sides.map(n=>names[n]+' '+all[n].status).join(' · ')}
   }
   if(view===options.shown(prefs))lead={status,model,pages,latest,...together}
-  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,season:growth.season(now),pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
+  return {historyWarning:history.warning,limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,season:growth.season(now),pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
@@ -174,7 +176,7 @@ async function test(){
 let asked=[],needs=[]
 function look(){
   const old=needs.map(n=>n.key).join()
-  needs=prefs.attention?[...claude.waiting(),...asked]:[]
+  needs=prefs.attention?[...(visible('claude')?claude.waiting():[]),...(visible('codex')?asked:[])]:[]
   if(data)for(const p of data.pals)p.waiting=needs.find(n=>n.source===p.source)?.what
   return old!==needs.map(n=>n.key).join()
 }
@@ -184,6 +186,7 @@ const other=()=>prefs.source==='claude'?'codex':'claude'
 const lastPrompt=source=>stats({...prefs,source,period:'today'}).loaded.reduce((a,f)=>f.context?Math.max(a,f.began||0):a,0)
 // The newest prompt decides, so two tools working at once do not switch back and forth.
 function follow(){
+  if(prefs.visible!=='all')return false
   if(!(prefs.both||prefs.follow&&warm))return false
   const next=other(),at=lastPrompt(next)
   if(!prefs.both&&at<=picked||at<=lastPrompt(prefs.source))return false
@@ -208,7 +211,8 @@ async function refresh(){
     const initial=!data
     const moved=follow()
     data=snapshot()
-    if(prefs.attention&&(warm||options.shown(prefs)!=='claude'))asked=waiting(gather('codex').loaded)
+    if(!initial&&warm&&prefs.retain&&!prefs.both&&(!prefs.follow||prefs.visible!=='all'))gather(other())
+    if(prefs.attention&&visible('codex')&&(warm||options.shown(prefs)!=='claude'))asked=waiting(gather('codex').loaded)
     look()
     if(moved)discord()
     if(initial){
@@ -229,14 +233,26 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   res.setHeader('Referrer-Policy','no-referrer')
-  if(req.method==='POST'&&['preferences','source'].includes(key)&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
+  if(req.method==='POST'&&['preferences','source','history'].includes(key)&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
     try{
       let raw=''
       req.setEncoding('utf8')
-      for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Settings too large')}
+      for await(const chunk of req){raw+=chunk;if(raw.length>(key==='history'?history.limit:8192))throw Error('File too large')}
       await refresh()
+      if(key==='history'){
+        if(!prefs.retain)throw Error('Enable Keep history and save settings before importing.')
+        if(Buffer.byteLength(raw)>history.limit)throw Error('Backup exceeds 64 MB.')
+        for(const s of sides)gather(s)
+        let doc
+        try{doc=JSON.parse(raw)}catch{throw Error('Invalid Tokenpals history file.')}
+        const added=history.importHistory(doc)
+        data=snapshot();look();discord();report()
+        res.end(JSON.stringify({added}))
+        return
+      }
       const body=JSON.parse(raw)
       if(key==='source'){
+        if(!visible(body.source))throw Error('This view is hidden in Settings.')
         if(body.source==='both'){prefs=options.save({...prefs,both:true});follow()}
         else if(!Object.hasOwn(names,body.source))throw Error('Unknown source')
         else{prefs=options.save({...prefs,both:false,source:body.source});picked=Date.now()}
@@ -249,8 +265,7 @@ const server=http.createServer(async(req,res)=>{
       const shown=body.source==='both'||Object.hasOwn(names,body.source||'')?body.source:options.shown(prefs)
       if(body.follow&&!prefs.follow)picked=0
       prefs=options.save({...options.merge(shown==='both'?prefs:{...prefs,source:shown},body,shown),source:prefs.source,both:prefs.both})
-      data.prefs=options.view(prefs,options.shown(prefs))
-      for(const p of data.pals){({hat:p.hat,laptop:p.laptop}=options.view(prefs,p.source));p.hat=costume(Date.now())||p.hat}
+      data=snapshot()
       look()
       discord();report()
       res.end(JSON.stringify(options.view(prefs,shown)))
@@ -259,7 +274,15 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='GET'){res.writeHead(405).end();return}
   try{
-    if(key==='data'){
+    if(key==='history'){
+      if(!prefs.retain){res.writeHead(400).end('Enable Keep history and save settings before exporting.');return}
+      await refresh()
+      for(const s of sides)gather(s)
+      const raw=history.backup()
+      res.setHeader('Content-Type','application/json')
+      res.setHeader('Content-Disposition','attachment; filename="tokenpals-history.json"')
+      res.end(raw)
+    }else if(key==='data'){
       if(!data||Date.now()-data.now>10000)await refresh()
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
     }else if(key==='profile.svg'){

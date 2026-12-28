@@ -33,6 +33,14 @@ Turn on **Settings → Windows → Switch to the tool I’m using** to change si
 
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
+## Tools and history
+
+In **Settings → Tools and history**, choose both tools, Codex only or Claude only, then save. With one visible tool, automatic switching and alerts for the other tool pause. Hiding a tool keeps its history.
+
+**Keep history after logs disappear** is on by default. Tokenpals saves usage it has read from both tools in `%LOCALAPPDATA%\DotMonitor\history-v1.json`. Accounts share a calendar. Activity from a new account adds to the days you worked, and inactive days stay empty. Logs removed before Tokenpals read them cannot be reconstructed. Turning this off pauses retention and limits reports to available logs. Previously saved data, caches and earned levels stay on disk.
+
+Use **Export history** before changing PCs. On the new PC enable history, save settings and select **Import history**. Backups are plain JSON (up to 64 MB) with both tools’ usage, project labels, models, activity times and hashed identifiers. They exclude chat text, code and settings. Keep the file private. Import adds missing sessions and skips matching IDs, so repeating it won’t multiply your totals.
+
 ## Keep your pal on top
 
 Turn on **Compact window** from the tray menu or **Settings** for a small always-on-top window with Dot or Clawd, their status and today’s tokens and estimated cost. Drag it anywhere, double-click it to open the dashboard, or right-click it for options. It remembers its place. In **Both**, it shows both pals.

@@ -240,7 +240,7 @@ function stats(settings,page=0) {
   const loaded=[],source=settings.source==='claude'?'claude':'codex'
   let logs=[]
   if(source==='claude'){
-    const claude=require('./claude.cjs').load()
+    const claude=require('./claude.cjs').load(settings.retain)
     logs=claude.loaded;skipped=claude.skipped
   }else{
     const paths=[...logPaths()]
@@ -252,9 +252,11 @@ function stats(settings,page=0) {
       if(!compressed)keep(file,files.get(file))
       const f = compressed?archives.get(file):files.get(file)
       if(!f){skipped++;continue}
+      f.historyKey=hashFile(path.basename(file,'.zst'))
       logs.push(f)
     }
   }
+  if(settings.retain&&process.argv.includes('--dashboard'))logs=require('./history.cjs').merge(source,logs)
   for(const f of logs){
       if(process.argv.includes('--dashboard')) loaded.push(f)
       if (f.context && (!context || f.context.at>context.at)) context=f.context
