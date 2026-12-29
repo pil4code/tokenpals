@@ -31,7 +31,13 @@ Turn on **Settings → Windows → Switch to the tool I’m using** to change si
 
 **Both** adds the two sides together. You get combined totals, a chart split by tool, and a card that shows how Dot and Clawd compare. Discord shows both pals together with combined usage.
 
-Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
+Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Only Codex supports limit forecasts.
+
+### Usage on hover
+
+Hover over a desktop pet or a pal in Overview for remaining percentages. Insights shows the latest reading and reset time. Windows come from the provider, typically five hours and seven days. Under Settings → Usage on hover, set a personal token budget for each tool to see **My day** remaining until local midnight. Zero shows tokens used today. This budget includes cached tokens and spans accounts.
+
+Codex readings come from session logs. To connect Claude Code, open **Connect Claude Code limits** in Settings and merge the displayed entry into your Claude Code settings. This replaces the terminal status line if you already have one. Restart Claude Code and send a request. Eligible plans can provide [status line rate limits](https://code.claude.com/docs/en/statusline). The helper stores only numeric readings and timestamps under LocalAppData/DotMonitor. Remove the entry to disconnect. Existing readings expire at reset.
 
 ## Tools and history
 

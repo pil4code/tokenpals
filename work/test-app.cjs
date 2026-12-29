@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os')
 const {spawn}=require('child_process')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dot-app-'))
-for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','growth.cjs','history.cjs','settings.example.json','monitor.html','icon.png','pals.png','gear.png','pals.json'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
+for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','growth.cjs','history.cjs','limits.cjs','settings.example.json','monitor.html','icon.png','pals.png','gear.png','pals.json'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
 fs.mkdirSync(path.join(dir,'sessions'))
 const now=new Date().toISOString()
 const events=[['session_meta',{cwd:'C:\\demo\\Orbit'}],['turn_context',{model:'test',effort:'high'}],['event_msg',{type:'token_count',info:{total_token_usage:{total_tokens:120},last_token_usage:{input_tokens:100,output_tokens:20,cached_input_tokens:40,total_tokens:120}}}]]
 const sample=(ago,used)=>JSON.stringify({timestamp:new Date(Date.parse(now)-ago).toISOString(),type:'event_msg',
- payload:{type:'token_count',rate_limits:{primary:{used_percent:used,resets_at:Math.floor(Date.parse(now)/1000)+3600},
- secondary:{used_percent:70,resets_at:1}}}})
+ payload:{type:'token_count',rate_limits:{primary:{window_minutes:300,used_percent:used,resets_at:Math.floor(Date.parse(now)/1000)+3600},
+ secondary:{window_minutes:10080,used_percent:70,resets_at:Math.floor(Date.now()/1000)+86400}}}})
 fs.writeFileSync(path.join(dir,'sessions/demo.jsonl'),[sample(600000,40),sample(0,50),...events.map(([type,payload])=>JSON.stringify({timestamp:now,type,payload}))].join('\n')+'\n')
 // One reply over two lines, a resumed copy of it, a tool result, an edit and system text.
 const claude=path.join(dir,'claude/projects/demo')
@@ -25,7 +25,14 @@ proc.stdout.once('data',async b=>{
  try{
   const root=b.toString().split('\n')[0],origin=new URL(root).origin
   const d=await (await fetch(root+'data')).json()
-  assert.equal(d.limits.length,1)
+  assert.equal(d.limits.length,2)
+  assert.equal(d.pals[0].quota,'5h 50% left\n7d 30% left\n120 today')
+  const statusConfig=await (await fetch(root+'statusline')).json()
+  assert.match(statusConfig.statusLine.command,/limits\.cjs/)
+  const statusLine=rate_limits=>require('child_process').execFileSync(process.execPath,['limits.cjs'],{
+   cwd:dir,env:{...process.env,LOCALAPPDATA:dir},input:JSON.stringify({rate_limits,secret:'never saved'})})
+  statusLine({five_hour:{used_percentage:12.5,resets_at:Math.floor(Date.now()/1000)+7200},seven_day:{used_percentage:99,resets_at:1}})
+  assert.doesNotMatch(fs.readFileSync(path.join(dir,'DotMonitor/claude-limits.json'),'utf8'),/secret|never saved/)
   const icon=await fetch(root+'icon.png')
   assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),'image/png')
   const card=await (await fetch(root+'profile.svg')).text()
@@ -48,6 +55,12 @@ proc.stdout.once('data',async b=>{
   const change=source=>fetch(root+'source',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({source})})
   assert.equal((await change('other')).status,400)
   const c=await (await change('claude')).json()
+  assert.equal(c.pals[0].quota,'5h 87.5% left\n113K today')
+  await save({claudeBudget:226000,codexBudget:100})
+  const quotas=(await (await change('both')).json()).pals.map(p=>p.quota)
+  assert.deepEqual(quotas,['5h 50% left\n7d 30% left\nMy day 0% left','5h 87.5% left\nMy day 50% left'])
+  statusLine({})
+  assert.equal((await (await change('claude')).json()).pals[0].quota,'See /usage\nMy day 50% left')
   assert.equal(c.source,'claude');assert.equal(c.model,'Claude Opus 5.6 · High effort')
   assert.deepEqual(c[0].sums.slice(0,4),[113000,111000,2000,100000])
   // 1K input at $4, 10K one-hour writes at $8, 100K reads at $0.20 and 2K output at $20.

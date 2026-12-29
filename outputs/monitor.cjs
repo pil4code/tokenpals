@@ -22,6 +22,19 @@ function forecast(files,now){
   }
   return result
 }
+function quota(source,files,now,today){
+  const windows=source==='claude'?require('./limits.cjs').read(now):forecast(files,now)
+  const cap=prefs[source+'Budget']
+  if(cap){
+    const midnight=new Date(now).setHours(24,0,0,0)
+    windows.push({slot:'budget',minutes:1440,at:now,reset:midnight,used:100*today/cap,remaining:Math.max(0,cap-today),cap})
+  }
+  return windows.map(w=>{
+    const label=w.cap?'My day':({300:'5h',1440:'Daily',10080:'7d'})[w.minutes]||(w.minutes?w.minutes+' min':w.slot)
+    const left=Math.max(0,Math.round((100-w.used)*10)/10)
+    return {...w,source,label,left}
+  })
+}
 const sides=Object.keys(names)
 const gather=source=>stats({...prefs,source,period:'today',showSplit:true})
 const dayStart=t=>new Date(t).setHours(0,0,0,0)
@@ -35,7 +48,11 @@ function side(source,s,now){
     if(t>=dayStart(now)){today[0]+=v[0];today[1]+=v[4]}
   }
   const wear=options.view(prefs,source)
-  return {source,name:names[source],status:s.status,mood:s.status==='ready'&&now-s.latest>300000?'sleeping':s.status,model:s.activity.state,completed:s.completed,
+  const limits=quota(source,s.loaded,now,today[0])
+  const lines=limits.map(w=>w.label+' '+w.left+'% left')
+  if(!limits.some(w=>w.minutes===1440))lines.push(today[0].toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})+' today')
+  if(!limits.some(w=>!w.cap))lines.unshift(source==='claude'?'See /usage':'No plan data')
+  return {source,limits,quota:lines.join('\n'),name:names[source],status:s.status,mood:s.status==='ready'&&now-s.latest>300000?'sleeping':s.status,model:s.activity.state,completed:s.completed,
     today:today[0],price:today[1],hat:costume(now)||wear.hat,laptop:wear.laptop,growth:growth.grow(source,days,now)}
 }
 let lead
@@ -139,7 +156,8 @@ function snapshot(view=options.shown(prefs)){
     together={name:sides.map(n=>names[n]).join(' + '),art:'duo-'+sides.map(n=>all[n].status).join('-'),line:sides.map(n=>names[n]+' '+all[n].status).join(' · ')}
   }
   if(view===options.shown(prefs))lead={status,model,pages,latest,...together}
-  return {historyWarning:history.warning,limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,season:growth.season(now),pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
+  const pals=found.map(([source,s])=>side(source,s,now))
+  return {historyWarning:history.warning,limits:pals.flatMap(p=>p.limits),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,season:growth.season(now),pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals,prefs:options.view(prefs,view),...reports}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
@@ -225,7 +243,7 @@ async function refresh(){
   return reading
 }
 function report(){
-    console.log(JSON.stringify({source:names[data.source]||'Both',waiting:needs,pals:data.pals.map(({growth,model,...p})=>({...p,level:growth.level})),today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
+    console.log(JSON.stringify({source:names[data.source]||'Both',waiting:needs,pals:data.pals.map(({growth,model,limits,...p})=>({...p,level:growth.level})),today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
 }
 const server=http.createServer(async(req,res)=>{
   if(req.headers.host!==host||!req.url.startsWith(root)){res.writeHead(404).end();return}
@@ -274,7 +292,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='GET'){res.writeHead(405).end();return}
   try{
-    if(key==='history'){
+    if(key==='statusline'){
+      const command=[process.execPath,local('limits.cjs')].map(s=>JSON.stringify(s.replaceAll('\\','/'))).join(' ')
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify({statusLine:{type:'command',command}},null,2))
+    }else if(key==='history'){
       if(!prefs.retain){res.writeHead(400).end('Enable Keep history and save settings before exporting.');return}
       await refresh()
       for(const s of sides)gather(s)

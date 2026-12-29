@@ -20,7 +20,7 @@ function validate(p){
   const captions={}
   for(const k of ['working','thinking','ready'])captions[k]=String(p.captions?.[k]||'').trim().slice(0,90)
   const visible=pickFrom(['codex','claude'],p.visible,'all')
-  return {...defaults,visible,retain:p.retain!==false,applicationId,activityType,cards,captions,enabled:!!p.enabled,showModel:p.showModel!==false,
+  return {...defaults,codexBudget:number(p.codexBudget??0,0,1e12),claudeBudget:number(p.claudeBudget??0,0,1e12),visible,retain:p.retain!==false,applicationId,activityType,cards,captions,enabled:!!p.enabled,showModel:p.showModel!==false,
     timer:p.timer!==false,interval:number(p.interval??15,15,300),idleMinutes:number(p.idleMinutes??15,0,240),
     theme:['Midnight','Forest','Plum','Daylight'].includes(p.theme)?p.theme:'Midnight',
     accent:/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:'#b19aff',
@@ -33,7 +33,7 @@ function validate(p){
 // Replaces only the values that are not valid, so one mistake does not reset the rest.
 function repair(p){
   const good={...p,enabled:false}
-  for(const k of ['activityType','cards','interval','idleMinutes','applicationId'])try{validate({...defaults,[k]:p[k]})}catch{delete good[k]}
+  for(const k of ['activityType','cards','interval','idleMinutes','applicationId','codexBudget','claudeBudget'])try{validate({...defaults,[k]:p[k]})}catch{delete good[k]}
   try{validate({...defaults,claude:p.claude})}catch{good.claude={...p.claude,applicationId:''}}
   try{return validate({...good,enabled:p.enabled??!!p.applicationId})}catch{return validate(good)}
 }

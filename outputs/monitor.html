@@ -151,7 +151,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 </div>
 </div>
 <div id="insights" class="stack" hidden>
-<section><h3><span class="tool">Codex</span> limits · live</h3><div class="duo" id="limits"></div>
+<section><h3>Usage remaining</h3><div class="duo" id="limits"></div>
 <small id="limitNote">Estimated from logged percentage changes in each window. Needs 5 minutes of history and a reading within 30 minutes. Pace can change.</small></section>
 <div id="figures" class="four"></div>
 <div class="duo">
@@ -211,6 +211,18 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <div class="fine" role="alert" id="historyWarning"></div>
 </div>
 </div></section>
+<section style="grid-column:1/-1"><h2>Usage on hover</h2>
+<p class="fine">Hover over Dot or Clawd to see the latest reported limits. Insights shows reset times. Set your own daily token budgets below, or leave them at 0 to see tokens used today.</p>
+<div class="duo">
+<label class="field">Codex daily tokens<input id="codexBudget" type="number" min="0" max="1000000000000" step="1"></label>
+<label class="field">Claude daily tokens<input id="claudeBudget" type="number" min="0" max="1000000000000" step="1"></label>
+</div>
+<p class="fine">“My day” resets at local midnight and includes cached tokens across accounts. Personal budgets do not affect your subscription.</p>
+<details><summary>Connect Claude Code limits</summary>
+<p class="fine">Claude can share plan readings through its terminal status line. Merge this statusLine entry into ~/.claude/settings.json and restart Claude Code. If you already use a custom status line, keep it unless you want to replace it. Only percentages and reset times are saved locally.</p>
+<button id="showConfig" class="active">Show status line configuration</button>
+<textarea id="statusConfig" aria-label="Claude Code status line configuration" hidden readonly rows="6" style="width:100%" onclick="this.select()"></textarea></details>
+</section>
 <section><h2>Appearance</h2>
 <label class="field">Theme<select id="theme"></select></label>
 <label class="field">Accent<input type="color" id="accent"></label>
@@ -244,13 +256,13 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Tell me when a tool needs me<input type="checkbox" id="attention"></label>
 <p class="fine">Your pal waves when Claude Code asks for permission or has a question, or when Codex has a question. Click your pal to go there. Codex does not log permission requests. Without desktop pets you get a Windows notification.</p>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.4.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.4.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
 <footer><span id="foot">Local history</span><span id="date"></span></footer>
 <details><summary>How these numbers are calculated</summary>
-<div id="aboutClaude" hidden>Claude usage comes from Claude Code logs on this PC, including subagents. Chats on claude.ai are not included. Each reply is counted once, even when a session is resumed. Claude Code deletes old logs, so Tokenpals keeps numeric totals from the first time it reads them. Claude Code does not log plan limits. Input includes cache writes and cache reads.<br>Costs use standard <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude API prices</a> for each model, including cache, fast mode and US-only rates. This excludes tool fees and does not represent a subscription bill.</div><div id="aboutCodex">All time includes regular and compressed Codex logs on this PC, including archived sessions and automatic reviews. Local counts can differ from the account dashboard. Days follow your local clock. Coding time combines overlapping task intervals. File and added line counts come from completed Codex file edits. Cached input is included in total input. The model shown is the most recent logged model excluding automatic reviews.
+<div id="aboutClaude" hidden>Claude usage comes from Claude Code logs on this PC, including subagents. Chats on claude.ai are not included. Each reply is counted once, even when a session is resumed. Claude Code deletes old logs, so Tokenpals keeps numeric totals from the first time it reads them. Optional plan readings come from the Claude Code terminal status line. Input includes cache writes and cache reads.<br>Costs use standard <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude API prices</a> for each model, including cache, fast mode and US-only rates. This excludes tool fees and does not represent a subscription bill.</div><div id="aboutCodex">All time includes regular and compressed Codex logs on this PC, including archived sessions and automatic reviews. Local counts can differ from the account dashboard. Days follow your local clock. Coding time combines overlapping task intervals. File and added line counts come from completed Codex file edits. Cached input is included in total input. The model shown is the most recent logged model excluding automatic reviews.
 <br>The calendar uses its own year selector. Local streaks and peak day cover all local history. A day counts if it has at least one token. A streak through yesterday stays current until today ends. Color intensity is relative to the busiest day of the selected year. The profile record is a saved snapshot from your screenshot. It includes workspace activity from Work and Codex and does not sync automatically.
 <br>Cost estimates use GPT-6.3 Astra standard API prices for all logged usage, including automatic reviews. Per million tokens, regular input costs $8, cached input $0.40, 30-minute cache writes $10 and output $40. Above 272,000 input tokens per request the rates are $16, $0.80, $20 and $60. This excludes tool fees and does not represent a subscription bill.</div></details>
 </main>
@@ -482,7 +494,7 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify','attention','seasonal','follow','retain'],fields=['visible','applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify','attention','seasonal','follow','retain'],fields=['codexBudget','claudeBudget','visible','applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
 function wardrobe(){
  const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
  const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
@@ -519,6 +531,12 @@ function theme(){
  // Pick button text that stays readable on any accent.
  const [r,g,b]=[1,3,5].map(i=>(parseInt(accent.slice(i,i+2),16)/255)**2.2)
  root.setProperty('--onaccent',.2126*r+.7152*g+.0722*b>.2?'#101021':'#ffffff')
+}
+el('showConfig').onclick=async()=>{
+ const box=el('statusConfig')
+ box.hidden=false
+ try{box.value=JSON.stringify(await (await fetch('statusline')).json(),null,2);box.select()}
+ catch{box.value='Open Tokenpals again to load the configuration.'}
 }
 function historyControls(){
  el('follow').disabled=el('visible').value!=='all'
@@ -614,7 +632,7 @@ el('save').onclick=async()=>{
   const res=await fetch('preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
   if(!res.ok)throw Error(await res.text())
   const saved=await res.json()
-  if(data.prefs.visible!==saved.visible||data.prefs.retain!==saved.retain){
+  if(data.prefs.visible!==saved.visible||data.prefs.retain!==saved.retain||data.prefs.codexBudget!==saved.codexBudget||data.prefs.claudeBudget!==saved.claudeBudget){
    turn++;data=await (await fetch('data')).json();initialized=false;render()
   }else data.prefs=saved
   if(data.source!=='both')Object.assign(data.pals[0],{hat:data.prefs.seasonal&&data.season||data.prefs.hat,laptop:data.prefs.laptop})
@@ -726,11 +744,15 @@ function render(){
  el('limits').replaceChildren(...(data.limits||[]).map(w=>{
    const box=document.createElement('div')
    box.className='tile'
-   const note=w.used>=100?'Limit reached':!w.eta?'Waiting for fresh usage':w.eta<=data.now?'Estimate expired':w.eta>=w.reset?'On track until reset':'May reach limit '+stamp(w.eta)
-   box.innerHTML='<small>'+w.slot.toUpperCase()+' · '+w.used+'% used</small><progress style="display:block;width:100%;accent-color:var(--accent)" max="100" value="'+w.used+'"></progress><strong>'+note+'</strong><p>Reset '+stamp(w.reset)+' · Read '+stamp(w.at)+'</p>'
+   const note=w.cap?fmt(w.remaining)+' of '+fmt(w.cap)+' tokens left':w.source==='claude'?'Claude Code status line':w.used>=100?'Limit reached':!w.eta?'Waiting for fresh usage':w.eta<=data.now?'Estimate expired':w.eta>=w.reset?'On track until reset':'May reach limit '+stamp(w.eta)
+   box.innerHTML='<small>'+brands[w.source].name+' · '+w.label+' · '+w.left+'% left</small><progress style="display:block;width:100%;accent-color:var(--accent)" aria-label="Percent remaining" max="100" value="'+w.left+'"></progress><strong>'+note+'</strong><p>Reset '+stamp(w.reset)+' · Read '+stamp(w.at)+'</p>'
    return box
  }))
- if(!el('limits').children.length)el('limits').textContent=brand===brands.claude?'Claude Code does not log plan limits. Type /usage in Claude Code to see yours.':'No active limit readings in local sessions.'
+ for(const p of data.pals)if(!p.limits?.some(w=>!w.cap)){
+  const note=document.createElement('p');note.className='fine'
+  note.textContent=p.source==='claude'?'Claude · No active plan reading. Connect the Claude Code status line in Settings or type /usage.':'Codex · No active plan reading in local sessions.'
+  el('limits').append(note)
+ }
  insights();preview()
  calendar()
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt
@@ -745,7 +767,8 @@ function render(){
   const box=el('pals').children[i],g=p.growth,find=q=>box.querySelector(q)
   if(p.completed>(finished[p.source]??Infinity))party[p.source]=Date.now()+3840
   finished[p.source]=p.completed
-  find('canvas').setAttribute('aria-label',brands[p.source].pet)
+  find('canvas').title=p.quota||''
+  find('canvas').setAttribute('aria-label',brands[p.source].pet+' '+(p.quota||''))
   find('.status').textContent=p.name+' · '+(p.waiting?'Needs you':mood[p.mood]);find('.model').replaceChildren(...(p.model||'No model recorded').split(' · ').flatMap((t,j,all)=>{const b=document.createElement('span');b.textContent=t+(all[j+1]?' ·':'');return j?[' ',b]:[b]}))
   find('.level span').textContent='Level '+g.level
   find('progress').max=g.to-g.from;find('progress').value=g.xp-g.from;find('.level').title=fmt(g.xp)+' / '+fmt(g.to)+' XP'

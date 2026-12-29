@@ -30,6 +30,9 @@ if(claude){
  data.model=data.pals[0].model='Claude Opus 5.6 · High effort'
  for(const n of [0,1,7,30])data[n].models=swap(data[n].models)
 }
+data.pals[0].limits=data.limits
+for(const w of data.limits)Object.assign(w,{source:data.source,label:w.slot==='primary'?'5h':'7d',left:100-w.used})
+data.pals[0].quota=data.limits.map(w=>w.label+' '+w.left+'% left').join('\n')||'See /usage'
 return data
 }
 function both(){

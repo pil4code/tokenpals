@@ -102,7 +102,8 @@ function consume(f,chunk) {
             const w=limits?.[slot], reset=w?.resets_at*1000
             if(!(reset>Date.now() && reset>at && Number.isFinite(w.used_percent) && w.used_percent>=0))continue
             f.windows??={}
-            const old=f.windows[slot], last={at,used:w.used_percent}
+            const minutes=Number.isSafeInteger(w.window_minutes)&&w.window_minutes>0?w.window_minutes:null
+            const old=f.windows[slot], last={at,used:w.used_percent,minutes}
             if(old && old.last.at>at)continue
             const first=old?.reset===reset && old.last.used<=last.used?old.first:last
             f.windows[slot]={first,last,reset}

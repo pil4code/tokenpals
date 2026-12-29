@@ -13,8 +13,9 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 // One side as the worker reports it.
 class Pal {
- public string Source,Name,Mood,Hat,Laptop;public long Today,Completed;public double Price;public int Level;public bool Waits;
+ public string Source,Name,Mood,Hat,Laptop,Quota;public long Today,Completed;public double Price;public int Level;public bool Waits;
  public Pal(Dictionary<string,object> d){
+  Quota=d.ContainsKey("quota")?(string)d["quota"]:"";
   Source=(string)d["source"];Name=(string)d["name"];Mood=(string)d["mood"];Hat=(string)d["hat"];Laptop=(string)d["laptop"];
   Today=Convert.ToInt64(d["today"]);Price=Convert.ToDouble(d["price"]);Completed=Convert.ToInt64(d["completed"]);Level=Convert.ToInt32(d["level"]);Waits=d.ContainsKey("waiting");
  }
@@ -224,7 +225,7 @@ class PetForm:Form {
  int Headroom{get{return 44*zoom;}}
  public PetForm(Pal pal,float scale,int left,Action open,Action hide,Action<int> placed){
   this.pal=pal;this.scale=scale;this.open=open;this.placed=placed;
-  zoom=Math.Max(1,(int)Math.Round(2*scale));bubble=S(38);
+  zoom=Math.Max(1,(int)Math.Round(2*scale));bubble=S(74);
   Text="Tokenpals "+pal.Name+" pet";
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;AutoScaleMode=AutoScaleMode.None;
   StartPosition=FormStartPosition.Manual;Size=new Size(64*zoom,64*zoom+bubble);
@@ -246,6 +247,9 @@ class PetForm:Form {
   var a=Screen.FromPoint(new Point(spot.X+Width/2,spot.Y+Height/2)).WorkingArea;
   Location=new Point(Math.Max(a.Left-Width/4,Math.Min(spot.X,a.Right-Width*3/4))+lean,Floor(a));
  }
+ DateTime hovering=DateTime.MaxValue;
+ protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hovering=DateTime.UtcNow.AddMilliseconds(400);}
+ protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hovering=DateTime.MaxValue;}
  public void Report(Pal next){pal=next;}
  public void Cheer(string line,string more){Act("happy",3840);Speak(line,more);}
  public void Act(string mood,int time){act=mood;acting=DateTime.UtcNow.AddMilliseconds(time);}
@@ -270,7 +274,7 @@ class PetForm:Form {
  void Speak(string line,string more){first=line;second=more;talk=DateTime.UtcNow.AddSeconds(5);Paint();}
  public void Show(bool on){
   if(on==Visible)return;
-  if(on){Land();shown="";Show();Paint();clock.Start();}else{clock.Stop();holding=false;lean=goal=0;Hide();}
+  if(on){Land();shown="";Show();Paint();clock.Start();}else{clock.Stop();holding=false;hovering=DateTime.MaxValue;lean=goal=0;Hide();}
  }
  void Fall(){seat=IntPtr.Zero;speed=drift=0;lean=goal=0;falling=true;clock.Interval=15;}
  void Step(){
@@ -341,13 +345,15 @@ class PetForm:Form {
   string mood=time<acting?act:holding&&moved?"happy":need!=null?"waiting":pal.Mood;bool words=need!=null||time<talk;
   // A cheer may speak in between. The request comes back afterwards.
   if(need!=null&&time>=talk){first=need.Source==pal.Source?"I need you!":need.Name+" waits";second=need.What;}
-  var next=frame+mood+pal.Hat+pal.Laptop+(words?first+second:"");
+  bool quota=!words&&!holding&&!falling&&time>=hovering&&pal.Quota!="";
+  var next=frame+mood+pal.Hat+pal.Laptop+(words?first+second:quota?pal.Quota:"");
   if(next==shown)return;
   shown=next;
   using(var image=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb)){
    using(var g=Graphics.FromImage(image)){
     PalArt.Draw(g,new Rectangle(0,bubble,64*zoom,64*zoom),pal,mood,frame);
-    if(words)Bubble(g);
+    if(words)Bubble(g,second==""?new[]{first}:new[]{first,second});
+    else if(quota)Bubble(g,pal.Quota.Split('\n'));
    }
    IntPtr screen=GetDC(IntPtr.Zero),memory=CreateCompatibleDC(screen),bits=image.GetHbitmap(Color.FromArgb(0)),old=SelectObject(memory,bits);
    try{
@@ -356,16 +362,18 @@ class PetForm:Form {
    }finally{SelectObject(memory,old);DeleteObject(bits);DeleteDC(memory);ReleaseDC(IntPtr.Zero,screen);}
   }
  }
- void Bubble(Graphics g){
+ void Bubble(Graphics g,string[] lines){
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-  int w=Math.Min(Width-2,(int)Math.Ceiling(Math.Max(g.MeasureString(first,bold).Width,g.MeasureString(second,plain).Width))+S(14)),h=second==""?S(22):bubble-S(3),r=S(12);
+  float longest=0;
+  for(int i=0;i<lines.Length;i++)longest=Math.Max(longest,g.MeasureString(lines[i],i==0?bold:plain).Width);
+  int w=Math.Min(Width-2,(int)Math.Ceiling(longest)+S(14)),h=S(6+lines.Length*16),r=S(12);
   int x=(Width-w)/2,y=bubble-S(3)-h;
   using(var shape=new GraphicsPath())using(var back=new SolidBrush(PalArt.Back(pal.Name)))using(var edge=new Pen(PalArt.Accent(pal.Name),Math.Max(1f,scale)))
   using(var middle=new StringFormat(StringFormatFlags.NoWrap){Alignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter})using(var soft=new SolidBrush(Color.FromArgb(200,200,212))){
    shape.AddArc(x+1,y+1,r,r,180,90);shape.AddArc(x+w-r-1,y+1,r,r,270,90);shape.AddArc(x+w-r-1,y+h-r-1,r,r,0,90);shape.AddArc(x+1,y+h-r-1,r,r,90,90);shape.CloseFigure();
    g.FillPath(back,shape);g.DrawPath(edge,shape);
-   g.DrawString(first,bold,Brushes.White,new RectangleF(x,y+S(2),w,S(18)),middle);
-   g.DrawString(second,plain,soft,new RectangleF(x,y+S(17),w,S(16)),middle);
+   for(int i=0;i<lines.Length;i++)
+    g.DrawString(lines[i],i==0?bold:plain,i==0?Brushes.White:soft,new RectangleF(x,y+S(2+i*16),w,S(18)),middle);
   }
  }
  static string Short(long n){return n>=1000000000?(n/1e9).ToString("0.##")+"B":n>=1000000?(n/1e6).ToString("0.#")+"M":n>=1000?(n/1e3).ToString("0.#")+"K":n.ToString();}
