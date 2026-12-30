@@ -4,14 +4,36 @@ import sys,json
 sys.path.insert(0,'work/lib');sys.path.insert(0,'work')
 from PIL import Image, ImageDraw
 import dot,clawd
-pets={'codex':dot,'claude':clawd};moods=['working','thinking','ready','sleeping','happy','waiting','five','love'];gear=['cap','headphones','wizard','crown','mint','rose','gold','santa','pumpkin','party']
+pets={'codex':dot,'claude':clawd};moods=['working','thinking','ready','sleeping','happy','waiting','five','love','worried','exhausted','recharged'];gear=['cap','headphones','wizard','crown','mint','rose','gold','santa','pumpkin','party']
 # Without a shadow the feet have to reach the ground, which is row 54.
 drop={'codex':{'thinking':1,'ready':1,'sleeping':-1,'happy':3,'waiting':3,'five':3,'love':1},'claude':{'thinking':2,'ready':2,'sleeping':2,'happy':2,'waiting':2,'five':2,'love':2}}
+poses={'worried':'ready','exhausted':'sleeping','recharged':'happy'}
+def reaction(cell,mood,k,name):
+ d=ImageDraw.Draw(cell)
+ if mood=='worried':
+  if name=='codex':x,y,gap=31,25+dot.bob('ready',k),2
+  else:x,y,gap=32,32+clawd.bob('ready',k),6
+  for side in (-1,1):
+   d.line((x+side*gap,y-4,x+side*(gap+4),y-2),fill='#352435',width=2)
+  # A falling sweat drop.
+  y=13+k%24//3
+  d.polygon([(55,y),(58,y+6),(57,y+8),(53,y+8),(52,y+6)],fill='#52bfff')
+  d.line((54,y+5,54,y+6),fill='white')
+ elif mood=='exhausted':
+  d.rectangle((2,31,12,37),fill='#241e30',outline='#ff917b')
+  d.rectangle((13,33,14,35),fill='#ff917b')
+  if k%24<16:d.rectangle((4,33,5,35),fill='#ff605c')
+ elif mood=='recharged':
+  y=18+k%12//4
+  for x in (2,54):
+   d.polygon([(x+4,y),(x+8,y),(x+5,y+5),(x+8,y+5),(x,y+14),(x+3,y+8),(x,y+8)],fill='#ffda4e')
 sheet=Image.new('RGBA',(64*48,64*len(pets)*len(moods)))
 for i,(name,pet) in enumerate(pets.items()):
  for j,mood in enumerate(moods):
+  pose=poses.get(mood,mood)
   for k in range(48):
-   cell=Image.new('RGBA',(64,64));cell.paste(pet.draw(mood,k,True,False),(0,drop[name].get(mood,0)))
+   cell=Image.new('RGBA',(64,64));cell.paste(pet.draw('worried' if mood=='worried' else pose,k,True,False),(0,drop[name].get(pose,0)))
+   reaction(cell,mood,k,name)
    sheet.paste(cell,(64*k,64*(i*len(moods)+j)))
 sheet.save('outputs/pals.png',optimize=True)
 # The laptop keeps its shape and only changes color: edge, lid light, lid, line, base light, base dark, latch.
@@ -77,4 +99,4 @@ extra=Image.new('RGBA',(64*len(gear),128))
 for i,pet in enumerate(pets):
  for j,name in enumerate(gear):extra.paste(item(name,pet),(64*j,64*i))
 extra.save('outputs/gear.png',optimize=True)
-json.dump({'pals':list(pets),'moods':moods,'gear':gear,'bob':{p:{m:[a.bob(m,k)+drop[p].get(m,0) for k in range(48)] for m in moods} for p,a in pets.items()}},open('outputs/pals.json','w',newline='\n'),separators=(',',':'))
+json.dump({'pals':list(pets),'moods':moods,'gear':gear,'bob':{p:{m:[a.bob(poses.get(m,m),k)+drop[p].get(poses.get(m,m),0) for k in range(48)] for m in moods} for p,a in pets.items()}},open('outputs/pals.json','w',newline='\n'),separators=(',',':'))

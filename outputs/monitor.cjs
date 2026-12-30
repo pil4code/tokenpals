@@ -40,6 +40,7 @@ const gather=source=>stats({...prefs,source,period:'today',showSplit:true})
 const dayStart=t=>new Date(t).setHours(0,0,0,0)
 const costume=now=>prefs.seasonal?growth.season(now):undefined
 // What one side is doing now, for the pets, tray and compact window.
+const reaction=growth.reactions()
 function side(source,s,now){
   const today=[0,0],days=[]
   for(const f of s.loaded)for(const [t,v] of f.hours||[]){
@@ -52,7 +53,7 @@ function side(source,s,now){
   const lines=limits.map(w=>w.label+' '+w.left+'% left')
   if(!limits.some(w=>w.minutes===1440))lines.push(today[0].toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})+' today')
   if(!limits.some(w=>!w.cap))lines.unshift(source==='claude'?'See /usage':'No plan data')
-  return {source,limits,quota:lines.join('\n'),name:names[source],status:s.status,mood:s.status==='ready'&&now-s.latest>300000?'sleeping':s.status,model:s.activity.state,completed:s.completed,
+  return {source,limits,quota:lines.join('\n'),name:names[source],status:s.status,mood:reaction(source,s.status,s.latest,limits,now),model:s.activity.state,completed:s.completed,
     today:today[0],price:today[1],hat:costume(now)||wear.hat,laptop:wear.laptop,growth:growth.grow(source,days,now)}
 }
 let lead

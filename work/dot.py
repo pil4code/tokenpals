@@ -78,7 +78,7 @@ def draw(mode,k,clear=False,shadow=True):
   sparks(box,k)
  elif mode=='love':
   hearts(box,k)
- else:
+ elif mode=='ready':
   for j,row in enumerate(['0110110','1111111','1111111','0111110','0011100','0001000']):
    for a,c in enumerate(row):
     if c=='1':box(47+a,8+j+round(math.sin(2*t)),1,1,'ff88ab')

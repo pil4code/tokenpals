@@ -13,7 +13,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 // One side as the worker reports it.
 class Pal {
- public string Source,Name,Mood,Hat,Laptop,Quota;public long Today,Completed;public double Price;public int Level;public bool Waits;
+ public string Source,Name,Mood,Hat,Laptop,Quota;public bool Asleep{get{return Mood=="sleeping"||Mood=="exhausted";}}public long Today,Completed;public double Price;public int Level;public bool Waits;
  public Pal(Dictionary<string,object> d){
   Quota=d.ContainsKey("quota")?(string)d["quota"]:"";
   Source=(string)d["source"];Name=(string)d["name"];Mood=(string)d["mood"];Hat=(string)d["hat"];Laptop=(string)d["laptop"];
@@ -515,12 +515,12 @@ class Pets:IDisposable {
   if(!near){together=high=false;a.Lean(0);b.Lean(0);return;}
   var now=DateTime.UtcNow;
   if(!together){together=true;meet=now.AddSeconds(6);}
-  bool nap=a.Now.Mood=="sleeping"&&b.Now.Mood=="sleeping";
+  bool nap=a.Now.Asleep&&b.Now.Asleep;
   // They nap side by side.
   if(nap&&!high){Closer(a,b,gap,touch);return;}
   a.Lean(0);b.Lean(0);
   if(now<meet||!a.Free||!b.Free)return;
-  bool idle=a.Now.Mood=="ready"&&b.Now.Mood=="ready",awake=a.Now.Mood!="sleeping"&&b.Now.Mood!="sleeping";
+  bool idle=a.Now.Mood=="ready"&&b.Now.Mood=="ready",awake=!a.Now.Asleep&&!b.Now.Asleep;
   bool five=high||idle&&luck.Next(2)==0;high=false;
   meet=now.AddSeconds(luck.Next(60,180));
   if(five)Five(a,b,gap,touch);else if(awake)Chat(a,b,idle);

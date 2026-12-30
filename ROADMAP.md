@@ -5,6 +5,11 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.5.0
+
+- Dot and Clawd worry below 10% plan usage remaining, sleep at zero and celebrate a reset.
+- Working and thinking take priority. Personal daily budgets do not affect reactions.
+
 ## Added in 2.4.1
 
 - Hover over a pal for provider limits and an optional daily token budget

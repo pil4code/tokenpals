@@ -56,4 +56,20 @@ function season(now){
   const d=new Date(now),day=(d.getMonth()+1)*100+d.getDate()
   return day>=1015&&day<=1101?'pumpkin':day===1231||day===101?'party':day>=1201?'santa':undefined
 }
-module.exports={grow,measure,unlocks,season}
+// Each provider remembers its own upcoming reset while the monitor is running.
+function reactions(){
+  const previous=new Map()
+  return (source,status,latest,limits,now)=>{
+    const plan=limits.filter(w=>!w.cap && w.reset>now)
+    const low=plan.filter(w=>w.used>90)
+    const old=previous.get(source)
+    const reset=old?.some(t=>t<=now && now-t<16000)
+    previous.set(source,low.map(w=>w.reset).concat((old||[]).filter(t=>t<=now && now-t<16000)))
+    if(status!=='ready')return status
+    if(plan.some(w=>w.used>=100))return 'exhausted'
+    if(low.length)return 'worried'
+    if(reset)return 'recharged'
+    return now-latest>300000?'sleeping':'ready'
+  }
+}
+module.exports={reactions,grow,measure,unlocks,season}

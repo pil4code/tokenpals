@@ -256,7 +256,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Tell me when a tool needs me<input type="checkbox" id="attention"></label>
 <p class="fine">Your pal waves when Claude Code asks for permission or has a question, or when Codex has a question. Click your pal to go there. Codex does not log permission requests. Without desktop pets you get a Windows notification.</p>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.4.1</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.5.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -758,7 +758,7 @@ function render(){
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt
  el('title').textContent=(usd?'Estimated API cost':'Token usage')+(days?'':' · All time (local)')
  el('total').textContent=format(s[metric])
- const mood={working:'Working',ready:'Ready',thinking:'Thinking',sleeping:'Napping',happy:'Done'}
+ const mood={working:'Working',ready:'Ready',thinking:'Thinking',sleeping:'Napping',worried:'Low usage left',exhausted:'Limit reached',recharged:'Recharged!',happy:'Done'}
  if(el('pals').querySelectorAll('canvas').length!==data.pals.length||el('pals').dataset.for!==data.source){
   el('pals').dataset.for=data.source
   el('pals').innerHTML=data.pals.map(()=>'<div><canvas class="pal" width="64" height="64" role="img"></canvas><div class="status"></div><div class="model"></div><div class="level"><span></span><progress></progress></div></div>').join('')

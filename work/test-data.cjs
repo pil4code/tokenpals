@@ -7,6 +7,19 @@ for(const d of ['local/DotMonitor','codex/sessions','claude/projects/p'])fs.mkdi
 const fresh=name=>{const f=require.resolve('../outputs/'+name);delete require.cache[f];return require(f)}
 const now=new Date().toISOString(),rows=list=>list.map(r=>typeof r==='string'?r:JSON.stringify(r)).join('\n')+'\n'
 try{
+  const react=fresh('growth.cjs').reactions()
+  const mood=(t,windows=[],source='codex',status='ready')=>react(source,status,0,windows,t)
+  const low={used:91,reset:10000},empty={used:100,reset:20000}
+  assert.equal(mood(1,[{...low,used:90}]),'ready')
+  assert.equal(mood(2,[{...empty,cap:100}]),'ready')
+  assert.equal(mood(3,[low]),'worried')
+  assert.equal(mood(4,[low,empty]),'exhausted')
+  assert.equal(mood(5,[empty],'codex','working'),'working')
+  assert.equal(mood(10000,[empty]),'exhausted')
+  assert.equal(mood(20000),'recharged')
+  assert.equal(mood(20001,[],'claude'),'ready')
+  assert.equal(mood(36000),'ready')
+  assert.equal(mood(400000),'sleeping')
   // A cut-off level file keeps its readable days, and a wrong clock removes nothing.
   const levels=at('local/DotMonitor/growth.json'),day=86400000
   fs.writeFileSync(levels,'{"claude":["2026-01-01","2026-01-02","2026-01-0')
