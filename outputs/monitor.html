@@ -89,6 +89,7 @@ body[data-look] .pal{filter:brightness(1.055) contrast(1.13);image-rendering:pix
 .pet:before,.fitting:before,body[data-source=both] #pals>div:before{position:absolute;content:"";width:220px;height:220px;background:radial-gradient(var(--glow,transparent),transparent 68%);opacity:.47;pointer-events:none}
 body[data-source=both] .pet:before{display:none}body[data-source=both] #pals>div{position:relative}body[data-source=both] #pals>div:before{width:170px;height:170px;top:-12px;z-index:-1}
 .fitting{display:grid;place-items:center;background:#101122;border-radius:12px;overflow:hidden;position:relative}
+#awards .tile{display:grid;gap:6px;align-content:start;overflow-wrap:anywhere;padding:14px}#awards progress{width:100%;min-width:0;accent-color:var(--accent)}#awards .earned{border-color:var(--accent)}#awards .earned small:first-child{color:var(--accent)}
 #badges progress{accent-color:var(--accent);display:block;width:100%}
 #source{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 20px}
 #source button{--brand:#b19aff;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 16px;border-radius:16px;background:var(--panel);border:2px solid var(--edge);color:var(--ink)}
@@ -159,7 +160,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <section><h2>Calendar comparisons</h2><div class="fine">Period to date vs. the previous full period</div><div id="compare"></div><small>Weeks start on Monday. Missing local history can affect comparisons.</small></section>
 </div>
 <section><div class="row"><h2>Activity by hour</h2><small id="hourHint"></small></div><div id="hours"></div><small>Local time · a stronger color means more tokens in the selected range</small></section>
-<section><h2>Achievements</h2><div class="fine">Personal milestones across all local history</div><div class="four" id="awards"></div></section>
+<section><h2>Achievements</h2><div class="fine"><span id="earned"></span> · All local history for this view</div><div class="four" id="awards"></div></section>
 <small>Project names use the session’s working folder. Matching folder names are grouped. Forecast uses this month’s daily pace. Cache savings compare cached reads with standard uncached input.</small>
 </div>
 <div id="wrapped" class="duo" hidden>
@@ -256,7 +257,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Tell me when a tool needs me<input type="checkbox" id="attention"></label>
 <p class="fine">Your pal waves when Claude Code asks for permission or has a question, or when Codex has a question. Click your pal to go there. Codex does not log permission requests. Without desktop pets you get a Windows notification.</p>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.5.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.5.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -651,6 +652,35 @@ el('tabs').onclick=e=>{
  if(view==='overview')fitCalendar()
  preview()
 }
+function achievements(a,daily,longest){
+ const hours=new Set(),week=new Set()
+ a.hours.forEach((v,i)=>{if(v>0){hours.add(i%24);week.add(Math.floor(i/24))}})
+ const during=(from,to)=>Number([...hours].some(h=>h>=from&&h<to))
+ const days=Object.keys(daily).filter(t=>daily[t]>0)
+ const months=new Set(days.map(t=>{const d=new Date(Number(t));return d.getFullYear()*12+d.getMonth()}))
+ return [
+  ['Hello World',a.prompts,1,'Send a prompt'],
+  ['100 prompts',a.prompts,100,'Send 100 prompts'],
+  ['Chatterbox',a.prompts,1000,'Send 1,000 prompts'],
+  ['Frequent Flyer',a.sessions,100,'Start 100 sessions'],
+  ['Night Owl',during(0,5),1,'Use tokens from midnight to 5 am'],
+  ['Early Bird',during(5,8),1,'Use tokens from 5 to 8 am'],
+  ['Weekend Warrior',Number(week.has(5))+Number(week.has(6)),2,'Be active on Saturday and Sunday'],
+  ['Full Calendar',week.size,7,'Try every day of the week'],
+  ['On Fire',longest,7,'Reach a 7-day streak'],
+  ['Unstoppable',longest,30,'Reach a 30-day streak'],
+  ['Centurion',days.length,100,'Log 100 active days'],
+  ['Season Ticket',months.size,3,'Be active in 3 different months'],
+  ['File Explorer',a.files,50,'Edit 50 files'],
+  ['Archivist',a.files,500,'Edit 500 files'],
+  ['10K lines',a.lines,10000,'Add 10,000 lines'],
+  ['Novelist',a.lines,100000,'Add 100,000 lines'],
+  ['Token Millionaire',a.sums[0],1e6,'Use 1 million tokens'],
+  ['Eight Figures',a.sums[0],1e7,'Use 10 million tokens'],
+  ['Nine Figures',a.sums[0],1e8,'Use 100 million tokens'],
+  ['Token Billionaire',a.sums[0],1e9,'Use 1 billion tokens']
+ ]
+}
 function insights(){
  const r=data[days],a=data[0],s=r.sums,dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
  const compact=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})
@@ -679,7 +709,14 @@ function insights(){
    cell.onmouseenter=()=>el('hourHint').textContent=cell.title;cell.onmouseleave=hint;el('hours').append(cell)
  })
  const longest=streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest
- tiles('awards',[['Hello World',a.prompts>0],['Token Millionaire',a.sums[0]>=1e6],['Night Owl',a.hours.some((v,i)=>v&&i%24<5)],['On Fire',longest>=7],['Token Billionaire',a.sums[0]>=1e9],['Unstoppable',longest>=30],['100 prompts',a.prompts>=100],['10K lines',a.lines>=10000]].map(([k,v])=>[k,v?'✓ Earned':'Locked']))
+ const goals=achievements(a,data.daily,longest)
+ el('earned').textContent=goals.filter(([,n,target])=>n>=target).length+' of '+goals.length+' earned'
+ el('awards').replaceChildren(...goals.map(([name,n,target,rule])=>{
+   const tile=document.createElement('div'),done=n>=target
+   tile.className='tile'+(done?' earned':'')
+   tile.innerHTML='<small>'+(done?'✓ Earned':fmt(n)+' / '+fmt(target))+'</small><strong>'+name+'</strong><progress aria-label="'+name+'" value="'+Math.min(n,target)+'" max="'+target+'"></progress><small>'+rule+'</small>'
+   return tile
+ }))
 }
 el('group').onchange=insights
 function wrapped(){
